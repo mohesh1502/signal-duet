@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Signal Duet</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#121123;color:#fff;font:16px system-ui}main{max-width:920px;margin:auto;padding:clamp(14px,4vw,36px)}header,.teams,.tools,.keys{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{font-size:clamp(30px,6vw,66px);letter-spacing:-.06em;line-height:1;margin:0 0 8px;font-weight:900}h1 span,.right{color:#ffc772}small,.left{color:#71f8d1}small,.teams{font:700 14px monospace;letter-spacing:.08em}output{font:bold clamp(26px,5vw,52px) monospace}header div:last-child{text-align:right}
+p{color:#d9d6ef;line-height:1.5}.teams{margin:24px 0 10px}canvas{display:block;width:100%;height:clamp(210px,41vh,460px);border-radius:18px;background:#211f38}
+button{border:0;background:#38344e;color:#fff;border-radius:12px;padding:13px 18px;font:700 16px system-ui;cursor:pointer;touch-action:manipulation}button:focus-visible{outline:3px solid white}.keys{gap:6px;margin:8px 0 20px}.keys button{flex:1;background:#233a40;color:#71f8d1;font-size:22px}.keys button:nth-child(n+3){background:#413135;color:#ffc772}.keys button:active,.keys button.down{background:white;color:#121123}.tools{flex-wrap:wrap}#go{background:#b6a4ff;color:#13102a}#msg{font-weight:600;font-size:17px;margin:16px 0}#clock{font:700 18px monospace}#bar{background:#3b3653;height:4px;margin:20px 0;border-radius:4px}#bar div{height:100%;background:#baa9ff;transform-origin:left}footer{color:#b8b1d1;font-size:13px}
+</style><main>
+<header><div><h1>Signal <span>Duet</span></h1><small>CO-OP / 100 BPM</small></div><div><small>TEAM SCORE</small><br><output>0000</output></div></header>
+<p>Tap at the white line. Pairs earn +50. Wrong taps cost 80 points.</p>
+<div class="teams"><span class="left">P1 · A + S</span><span id="clock">30.0 s</span><span class="right">P2 · K + L</span></div>
+<canvas aria-label="Two green lanes for player one and two amber lanes for player two"></canvas>
+<div class="keys"><button>A</button><button>S</button><button>K</button><button>L</button></div>
+<div class="tools"><button id="go">Play · Space</button><button id="sound" aria-pressed="false">Sound off</button><button id="reset">Reset · R</button></div>
+<div id="bar"><div></div></div><div role="status" id="msg">Two players. One keyboard. Thirty seconds.</div>
+<footer>Tap the buttons on a touchscreen or use the keys shown above. Sound is optional.</footer></main>
+<script>
+const $=s=>document.querySelector(s), cv=$('canvas'), ctx=cv.getContext('2d'),keys=[...document.querySelectorAll('.keys button')], letters='askl'
+let start=null, notes=[],score=0,pairs=0,frame,beat=-1,audio,sound=false,held=new Set()
+function tone(freq){
+ if(!audio||!sound)return
+ const osc=audio.createOscillator(),gain=audio.createGain(),now=audio.currentTime
+ osc.frequency.value=freq;gain.gain.setValueAtTime(.055,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.08)
+ osc.connect(gain).connect(audio.destination);osc.start(now);osc.stop(now+.09)
+}
+function draw(t){
+ const w=cv.clientWidth,h=cv.clientHeight,y=h*.81,step=w/4
+ ctx.clearRect(0,0,w,h)
+ for(let i=0;i<4;i++){
+  ctx.fillStyle=i<2?'#18303c':'#362932';ctx.fillRect(i*step+2,0,step-4,h)
+ }
+ ctx.fillStyle='#ffffff18';ctx.fillRect(0,y-h*.072,w,h*.144)
+ ctx.fillStyle='#fff';ctx.fillRect(0,y-2,w,4)
+ for(const n of notes){
+  const pos=y*(1-(n.at-t)/1800)
+  if(n.hit||pos < -24||pos>h+24)continue
+  ctx.fillStyle=n.lane<2?'#71f8d1':'#ffc772';ctx.beginPath();ctx.roundRect(step*n.lane+step*.1,pos-16,step*.8,32,10);ctx.fill()
+  ctx.textAlign='center';ctx.font='bold 17px system-ui';ctx.fillStyle='#161329';ctx.fillText(letters[n.lane].toUpperCase(),(n.lane+.5)*step,pos+6)
+ }
+ ctx.fillStyle=t%600<110?'#fff':'#766d99';ctx.beginPath();ctx.arc(w/2,y,9,0,Math.PI*2);ctx.fill()
+}
+function resize(){cv.width=cv.clientWidth*devicePixelRatio;cv.height=cv.clientHeight*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);draw(start===null?0:performance.now()-start)}
+function reset(){
+ cancelAnimationFrame(frame);held.clear();keys.forEach(k=>k.classList.remove('down'));start=null;score=pairs=0;beat=-1;notes=[]
+ for(let i=0;i<47;i++){
+  const at=1800+i*600
+  if(i%4!==1)notes.push({at,lane:(i+Math.floor(i/3))%2})
+  if(i%4!==3)notes.push({at,lane:2+Math.floor(i/2)%2})
+ }
+ $('output').value='0000';$('#msg').textContent='Two players. One keyboard. Thirty seconds.';$('#clock').textContent='30.0 s';$('#go').disabled=false;$('#go').textContent='Play · Space';$('#bar div').style.transform='scaleX(1)';draw(0)
+}
+function tick(){
+ const t=performance.now()-start
+ $('#clock').textContent=(Math.max(0,30000-t)/1000).toFixed(1)+' s'
+ $('#bar div').style.transform='scaleX('+Math.max(0,1-t/30000)+')'
+ draw(t)
+ if(t>=30000){
+  const hits=notes.filter(n=>n.hit)
+  $('#msg').textContent='P1 · '+hits.filter(n=>n.lane<2).length+' hits   /   P2 · '+hits.filter(n=>n.lane>=2).length+' hits   /   '+pairs+(pairs===1?' pair':' pairs')+'   /   '+(hits.length?Math.round(hits.reduce((a,n)=>a+n.error,0)/hits.length)+' ms average error':'Try again')
+  start=null;$('#go').disabled=false;$('#go').textContent='Rematch · Space';return
+ }
+ if(Math.floor(t/600)!==beat){beat=Math.floor(t/600);tone(beat%4?390:580)}
+ frame=requestAnimationFrame(tick)
+}
+function play(){if(start!==null)return;reset();start=performance.now();$('#go').disabled=true;$('#go').textContent='Playing';$('#msg').textContent='Follow the beat';tick()}
+function hit(i){
+ if(start===null)return
+ const t=performance.now()-start
+ const note=notes.find(n=>n.lane===i&&!n.hit&&Math.abs(n.at-t)<=160)
+ if(!note){score=Math.max(0,score-80);$('output').value=String(score).padStart(4,'0');$('#msg').textContent='Off beat · −80';return}
+ note.hit=true;note.error=Math.abs(note.at-t)
+ const pair=notes.some(n=>n!==note&&n.at===note.at&&n.hit)
+ if(pair)pairs++
+ score+=(note.error<=70?100:60)+(pair?50:0);$('output').value=String(score).padStart(4,'0')
+ $('#msg').textContent=(pair?'Duet +50 · ':'')+(note.error<=70?'Perfect':'Good')+' · '+Math.round(note.error)+' ms'
+ tone(i<2?660:880)
+}
+$('#go').onclick=play;$('#reset').onclick=reset
+$('#sound').onclick=()=>{audio??=new AudioContext();audio.resume();sound=!sound;$('#sound').textContent=sound?'Sound on':'Sound off';$('#sound').setAttribute('aria-pressed',sound);tone(600)}
+keys.forEach((b,i)=>{b.onpointerdown=e=>{e.preventDefault();hit(i)};b.onclick=e=>{if(!e.detail)hit(i)}})
+onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey||e.repeat)return;const key=e.key.toLowerCase();if(key===' '){e.preventDefault();play()}if(key==='r')reset();const i=letters.indexOf(key);if(i>=0&&!held.has(key)){held.add(key);keys[i].classList.add('down');hit(i)}}
+onkeyup=e=>{const key=e.key.toLowerCase();held.delete(key);keys[letters.indexOf(key)]?.classList.remove('down')}
+onblur=()=>{held.clear();keys.forEach(k=>k.classList.remove('down'))}
+onresize=resize;reset();resize()
+</script></html>
