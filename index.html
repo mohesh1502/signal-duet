@@ -27,6 +27,7 @@ button{border:0;background:#38344e;color:#fff;border-radius:12px;padding:13px 18
 <section id="board" aria-labelledby="scores">
 <div class="tools"><h2 id="scores" tabindex="-1">Today’s top duos</h2><a href="#scores">Scoreboard view ↗</a><a id="back" href="#play">Back to game</a></div>
 <ol id="leaders"></ol><p id="storage"></p><p>Local day · Top five completed rounds · No player names</p>
+<div class="tools"><span id="attendance"></span><button id="saveBoard">Save rankings</button></div>
 </section>
 <script>
 const $=s=>document.querySelector(s), cv=$('canvas'), ctx=cv.getContext('2d'),keys=[...document.querySelectorAll('.keys button')], letters='askl'
@@ -35,7 +36,7 @@ const laneCues=['● A','▲ S','■ K','◆ L']
 const storeKey='signal-duet-board-v1'
 function dayId(d=new Date()){return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')}
 function cleanBoard(raw,today=dayId()){
- const empty={day:today,round:0,top:[]}
+ const empty={day:today,round:0,aborted:0,top:[]}
  try{
   const data=JSON.parse(raw)
   if(data.day!==today||!Number.isSafeInteger(data.round)||data.round<0||!Array.isArray(data.top))return empty
@@ -45,7 +46,8 @@ function cleanBoard(raw,today=dayId()){
       !Number.isInteger(row.points)||row.points<0||row.points>8300||!Number.isInteger(row.pairs)||row.pairs<0||row.pairs>24)return false
    seen.add(row.id);return true
   })
-  return {day:today,round:data.round,top}
+  const aborted=Number.isSafeInteger(data.aborted)&&data.aborted>=0?data.aborted:0
+  return {day:today,round:data.round,aborted,top}
  }catch{return empty}
 }
 let board,permanent=true
@@ -54,6 +56,7 @@ function loadBoard(){
  if(!board||board.day!==dayId())board=cleanBoard(null)
 }
 function showBoard(){
+ $('#attendance').textContent=board.round+' finished · '+board.aborted+' cancelled'
  const list=$('#leaders');list.replaceChildren()
  board.top.forEach((row,i)=>{
   const item=document.createElement('li')
@@ -64,13 +67,29 @@ function showBoard(){
  })
  $('#storage').textContent=(!board.top.length?'Finish a round to take the lead. ':'')+(permanent?'Stored on this device.':'Storage unavailable. Scores last only in this tab.')
 }
+function saveBoard(){
+ if(permanent)try{localStorage.setItem(storeKey,JSON.stringify(board))}catch{permanent=false}
+ showBoard()
+}
+function rankings(){
+ loadBoard()
+ return ['Signal Duet · '+board.day+' (local day)',
+   'Completed rounds · '+board.round,'Cancelled rounds excluded · '+board.aborted,
+   '100 points within 70 ms, 60 within 160 ms, +50 per pair, −80 for a wrong tap, minimum total 0.',
+   'Top five by points, then pairs, then earlier round.',
+   ...board.top.map((row,i)=>'#'+(i+1)+' · Duo '+row.id+' · '+row.points+' points · '+row.pairs+' pairs')].join('\n')
+}
+$('#saveBoard').onclick=()=>{
+ const text=rankings(),a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}))
+ a.download='signal-duet-'+board.day+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
 function completeRound(){
  loadBoard()
  board.top.push({id:++board.round,points:score,pairs})
  board.top.sort((a,b)=>b.points-a.points||b.pairs-a.pairs||a.id-b.id)
  board.top=board.top.slice(0,5)
- if(permanent)try{localStorage.setItem(storeKey,JSON.stringify(board))}catch{permanent=false}
- showBoard()
+ saveBoard()
  return board.round
 }
 function scoreboard(){
@@ -110,6 +129,7 @@ function draw(t){
 }
 function resize(){cv.width=cv.clientWidth*devicePixelRatio;cv.height=cv.clientHeight*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);draw(start===null?0:performance.now()-start)}
 function reset(preserveKeys=false){
+ if(start!==null){loadBoard();board.aborted++;saveBoard()}
  cancelAnimationFrame(frame);if(preserveKeys!==true)held.clear()
  keys.forEach(k=>k.classList.remove('down'));start=null;score=pairs=0;beat=-1;notes=[]
  $('#finish').hidden=true

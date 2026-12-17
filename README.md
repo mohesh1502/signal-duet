@@ -1,5 +1,7 @@
 # Signal Duet
 
+**Save rankings** exports the local date, completed and cancelled counts, scoring rules and up to five anonymous duos. Cancellations count only when recorded by this version, including resets, leaving for the scoreboard and loss of focus. Abrupt browser termination can prevent a cancellation from being recorded.
+
 Each lane has a distinct shape and letter. Keep the game in focus throughout a round. Switching away cancels that round without recording a result. Return to Play for a fresh start.
 
 At the end of the round each player sees their hit points, the shared bonus, actual deductions, final team score and daily top-five position. Press Rematch for a fresh run. A held key must be released before it can score again. Pressing R discards an unfinished round. When a control has focus, Space activates that control.

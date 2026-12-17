@@ -124,3 +124,12 @@ test("all four monochrome lane symbols differ and match the touch controls",()=>
  const page=require("node:fs").readFileSync(__dirname+"/index.html","utf8")
  for(const cue of cues)assert.ok(page.includes("<button>"+cue+"</button>"))
 })
+test("daily export counts one cancelled run once, even after two focus events",()=>{
+ const {ctx,events,advance}=booth()
+ ctx.play();ctx.onblur();ctx.document.hidden=true;events.visibilitychange();ctx.document.hidden=false
+ for(let n=0;n<2;n++){ctx.play();advance(30000)}
+ const text=ctx.rankings()
+ assert.match(text,/Completed rounds · 2\nCancelled rounds excluded · 1/)
+ assert.equal((text.match(/Duo /g)||[]).length,2)
+ assert.ok(text.includes(ctx.dayId()));assert.match(text,/70 ms.*160 ms.*50 per pair/)
+})
