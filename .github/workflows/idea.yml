@@ -1,0 +1,72 @@
+name: IntelliJ booth inspection
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', '.github/workflows/idea.yml', '.idea/inspectionProfiles/Booth.xml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: idea-booth-inspection
+  cancel-in-progress: true
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Inspect the offline booth interface in IntelliJ IDEA OSS
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fSL --retry 2 --max-time 240 -o idea.tar.gz 'https://github.com/JetBrains/intellij-community/releases/download/idea/2026.3.1/idea-2026.3.1.tar.gz'
+          echo '30eac75e89954ac893a984cd68160cece40fdab7e591934663e4daa1d51531b9  idea.tar.gz' | sha256sum -c -
+          mkdir -p ide project/.idea project/src "$GITHUB_WORKSPACE/inspection-results"
+          tar xzf idea.tar.gz --strip-components=1 -C ide
+          cp "$GITHUB_WORKSPACE/index.html" project/src/index.html
+          cat > project/.idea/modules.xml <<'XML'
+          <project version="4"><component name="ProjectModuleManager"><modules>
+            <module fileurl="file://$PROJECT_DIR$/booth.iml" filepath="$PROJECT_DIR$/booth.iml" />
+          </modules></component></project>
+          XML
+          cat > project/booth.iml <<'XML'
+          <module type="JAVA_MODULE" version="4"><component name="NewModuleRootManager">
+            <content url="file://$MODULE_DIR$"><sourceFolder url="file://$MODULE_DIR$/src" isTestSource="false" /></content>
+            <orderEntry type="sourceFolder" forTests="false"/>
+          </component></module>
+          XML
+          cat > profile.xml <<'XML'
+          <profile version="1.0">
+            <option name="myName" value="Booth HTML" />
+            <inspection_tool class="HtmlUnknownAnchorTarget" enabled="true" level="WARNING" enabled_by_default="true" />
+            <inspection_tool class="HtmlUnknownAttribute" enabled="true" level="WARNING" enabled_by_default="true" />
+            <inspection_tool class="HtmlUnknownTag" enabled="true" level="WARNING" enabled_by_default="true" />
+            <inspection_tool class="HtmlRequiredAltAttribute" enabled="true" level="WARNING" enabled_by_default="true" />
+            <inspection_tool class="HtmlDeprecatedAttribute" enabled="true" level="WARNING" enabled_by_default="true" />
+            <inspection_tool class="HtmlFormInputWithoutLabel" enabled="true" level="WARNING" enabled_by_default="true" />
+          </profile>
+          XML
+          output="$GITHUB_WORKSPACE/inspection-results"
+          test -x ide/bin/idea.sh
+          timeout 380s xvfb-run -a "$PWD/ide/bin/idea.sh" inspect "$PWD/project" "$PWD/profile.xml" "$output" -v2 -d "$PWD/project/src"
+          cp profile.xml "$output/Booth.xml"
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, xml.etree.ElementTree as ET
+          files=list((Path(os.environ["GITHUB_WORKSPACE"])/"inspection-results").glob("*.xml"))
+          print("Inspection reports", [p.name for p in files])
+          for path in files:
+              for problem in ET.parse(path).iter("problem"):
+                  print(path.stem,problem.findtext("line"),problem.findtext("description"))
+          PY
+      - name: Save intellij-booth-results
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: intellij-booth-results
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            inspection-results/
