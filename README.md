@@ -1,7 +1,17 @@
 # Signal Duet
 
-[Play online](https://mohesh1502.github.io/signal-duet/) or open index.html locally. Start with Space, then tap A and S for player one and K and L for player two. Tap when the matching letter reaches the white line. Touch controls work too. A hit within 70 ms scores 100 points, within 160 ms scores 60, and completing a simultaneous pair adds 50. Wrong taps cost 80 points, with a floor of zero. Press R to reset. Sound is optional and generated in the browser.
+[Play the game](https://mohesh1502.github.io/signal-duet/) · [Scoreboard](https://mohesh1502.github.io/signal-duet/#scores) · [Booth rehearsal](BOOTH.md)
+
+Two players share one keyboard and a score. The aim is to coordinate, since matching both halves of a cue earns a bonus. A wrong or mistimed tap costs 80 points, down to a minimum score of zero.
+
+This local edition keeps today's five best completed rounds on the device. Ties favor more pairs, then the earlier round. The leaderboard stores anonymous round numbers, scores and pairs. Reset cancels an unfinished round. A new local day starts a fresh board. If browser storage is blocked, the board lasts only in the current tab.
+
+Select **Scoreboard view** between rounds to display the results. Use Back to return to play. A display on the same web origin and browser profile can also follow the `#scores` view through storage events. Use one game host. No accounts, names or remote service are required.
+
+Run `node --test test.cjs` for the scoring boundaries, a perfect game, 100 consecutive rounds, reset, key repeat, storage failure and display synchronization checks. The hosted checks also run a scripted browser round and save a short video and screenshot for review. The demo uses automated inputs. Physical keyboard rollover and human playtesting are separate checks.
+
+Open index.html locally. Start with Space, then tap A and S for player one and K and L for player two. Tap when the matching letter reaches the white line. Touch controls work too. A hit within 70 ms scores 100 points, within 160 ms scores 60, and completing a simultaneous pair adds 50. Press R to reset. Sound is optional and generated in the browser.
 
 The 30-second game uses a monotonic clock, ignores keyboard repeats, and needs no account, external media, downloads or network at play time. Offline Chrome checks covered synchronized input, held-key suppression, round end, replay and narrow screen layout. Real booth playtesting remains open.
 
-Neon High suggested the two sets of controls, visual beat and repeat test. Codex implemented this original prototype. Before entry, use a qualifying JetBrains tool for substantive development and record the work. No JetBrains usage is claimed yet. Prepare the methodology, real footage under three minutes, and personal declarations per [submission specifics](https://cloud9.devpost.com/details/submission-specifics).
+Neon High suggested the two sets of controls, visual beat and repeat test. Codex implemented this original prototype. Before entry, use a qualifying JetBrains tool for substantive development and record the work. No JetBrains usage is claimed yet. Prepare the public licensed repo, playable link, methodology, real footage under three minutes, and personal declarations per [submission specifics](https://cloud9.devpost.com/details/submission-specifics).

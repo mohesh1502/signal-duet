@@ -19,14 +19,19 @@ jobs:
       - name: Run project checks
         shell: bash
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import subprocess, re
-          src = Path('index.html').read_text(encoding='utf8')
-          scripts = re.findall(r'<script>(.*?)</script>', src, flags=re.S)
-          assert scripts and '<canvas' in src and 'id="reset"' in src
-          for script in scripts:
-              subprocess.run(['node', '--check'], input=script, text=True, check=True)
-          PY
-          google-chrome --headless --disable-gpu --no-first-run --user-data-dir="$RUNNER_TEMP/game-check" --virtual-time-budget=1000 --dump-dom "file://$GITHUB_WORKSPACE/index.html" > "$RUNNER_TEMP/render.html"
-          grep -q 'Two players. One keyboard. Thirty seconds.' "$RUNNER_TEMP/render.html"
+          node --test test.cjs
+          python3 -m venv "$RUNNER_TEMP/replay-env"
+          source "$RUNNER_TEMP/replay-env/bin/activate"
+          python -m pip install --quiet --disable-pip-version-check playwright==1.56.0
+          python -m playwright install ffmpeg
+          python -B replay.py
+      - name: Save signal-duet-rehearsal
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: signal-duet-rehearsal
+          retention-days: 3
+          if-no-files-found: error
+          path: |
+            evidence/play.png
+            evidence/scores.png
+            evidence/signal-duet.webm
