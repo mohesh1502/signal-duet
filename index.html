@@ -7,25 +7,31 @@ button{border:0;background:#38344e;color:#fff;border-radius:12px;padding:13px 18
 #board h2{margin:0;font-size:22px}#board ol{margin:8px 0;padding:0;list-style:none}
 #board li{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:16px;padding:10px 0;border-top:1px solid #38344e;font:700 15px monospace}
 #board li:first-child{color:#ffc772}#board li b{font-size:22px}#board a{color:#71f8d1}
-#board p{font-size:14px;margin:6px 0}.wall main,.wall #board a{display:none}.wall #board{margin:6vh auto;max-width:1080px}
+#board p{font-size:14px;margin:6px 0}.wall main,.wall #board a[href="#scores"],#back{display:none}.wall #back{display:inline-block}.wall #board{margin:6vh auto;max-width:1080px}
+#finish{background:#211f38;padding:15px 18px;border-radius:16px;margin:12px 0}
+#finish strong{font-size:clamp(16px,3vw,24px)}#finish p{margin:6px 0 0;font-size:15px}
 .wall #board h2,.wall #board li,.wall #board li b{font-size:clamp(19px,4vw,52px)}
 @media(max-width:470px){#board li{gap:6px;font-size:13px}#board li b{font-size:18px}}
-</style><main>
+</style><main id="play" tabindex="-1">
 <header><div><h1>Signal <span>Duet</span></h1><small>CO-OP / 100 BPM</small></div><div><small>TEAM SCORE</small><br><output>0000</output></div></header>
 <p>Tap at the white line. Pairs earn +50. Wrong taps cost 80 points.</p>
 <div class="teams"><span class="left">P1 · A + S</span><span id="clock">30.0 s</span><span class="right">P2 · K + L</span></div>
 <canvas aria-label="Two green lanes for player one and two amber lanes for player two"></canvas>
-<div class="keys"><button>A</button><button>S</button><button>K</button><button>L</button></div>
+<div class="keys"><button>● A</button><button>▲ S</button><button>■ K</button><button>◆ L</button></div>
+<section id="finish" hidden aria-label="Round breakdown">
+<div class="tools"><strong id="result1" class="left"></strong><strong id="result2" class="right"></strong></div>
+<p id="rank"></p></section>
 <div class="tools"><button id="go">Play · Space</button><button id="sound" aria-pressed="false">Sound off</button><button id="reset">Reset · R</button></div>
 <div id="bar"><div></div></div><div role="status" id="msg">Two players. One keyboard. Thirty seconds.</div>
-<footer>Tap the buttons on a touchscreen or use the keys shown above. Sound is optional.</footer></main>
-<section id="board" aria-labelledby="boardTitle">
-<div class="tools"><h2 id="boardTitle">Today’s top duos</h2><a href="#scores">Scoreboard view ↗</a></div>
+<footer>Tap the buttons or use the keys shown above. Sound is optional. Leaving the game cancels the current round.</footer></main>
+<section id="board" aria-labelledby="scores">
+<div class="tools"><h2 id="scores" tabindex="-1">Today’s top duos</h2><a href="#scores">Scoreboard view ↗</a><a id="back" href="#play">Back to game</a></div>
 <ol id="leaders"></ol><p id="storage"></p><p>Local day · Top five completed rounds · No player names</p>
 </section>
 <script>
 const $=s=>document.querySelector(s), cv=$('canvas'), ctx=cv.getContext('2d'),keys=[...document.querySelectorAll('.keys button')], letters='askl'
 let start=null, notes=[],score=0,pairs=0,frame,beat=-1,audio,sound=false,held=new Set()
+const laneCues=['● A','▲ S','■ K','◆ L']
 const storeKey='signal-duet-board-v1'
 function dayId(d=new Date()){return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')}
 function cleanBoard(raw,today=dayId()){
@@ -73,6 +79,8 @@ function scoreboard(){
  if(wall)reset()
  loadBoard();showBoard()
  if(!wall)resize()
+ if(wall)$('#scores').focus?.({preventScroll:true})
+ else if(location.hash==='#play')$('#play').focus?.()
 }
 addEventListener('storage',e=>{if(e.key===storeKey||e.key===null){loadBoard();showBoard()}})
 addEventListener('hashchange',scoreboard)
@@ -96,13 +104,15 @@ function draw(t){
   const pos=y*(1-(n.at-t)/1800)
   if(n.hit||pos < -24||pos>h+24)continue
   ctx.fillStyle=n.lane<2?'#71f8d1':'#ffc772';ctx.beginPath();ctx.roundRect(step*n.lane+step*.1,pos-16,step*.8,32,10);ctx.fill()
-  ctx.textAlign='center';ctx.font='bold 17px system-ui';ctx.fillStyle='#161329';ctx.fillText(letters[n.lane].toUpperCase(),(n.lane+.5)*step,pos+6)
+  ctx.textAlign='center';ctx.font='bold 17px system-ui';ctx.fillStyle='#161329';ctx.fillText(laneCues[n.lane],(n.lane+.5)*step,pos+6,step*.74)
  }
  ctx.fillStyle=t%600<110?'#fff':'#766d99';ctx.beginPath();ctx.arc(w/2,y,9,0,Math.PI*2);ctx.fill()
 }
 function resize(){cv.width=cv.clientWidth*devicePixelRatio;cv.height=cv.clientHeight*devicePixelRatio;ctx.scale(devicePixelRatio,devicePixelRatio);draw(start===null?0:performance.now()-start)}
-function reset(){
- cancelAnimationFrame(frame);held.clear();keys.forEach(k=>k.classList.remove('down'));start=null;score=pairs=0;beat=-1;notes=[]
+function reset(preserveKeys=false){
+ cancelAnimationFrame(frame);if(preserveKeys!==true)held.clear()
+ keys.forEach(k=>k.classList.remove('down'));start=null;score=pairs=0;beat=-1;notes=[]
+ $('#finish').hidden=true
  for(let i=0;i<47;i++){
   const at=1800+i*600
   if(i%4!==1)notes.push({at,lane:(i+Math.floor(i/3))%2})
@@ -119,12 +129,21 @@ function tick(){
   const hits=notes.filter(n=>n.hit)
   $('#msg').textContent='P1 · '+hits.filter(n=>n.lane<2).length+' hits   /   P2 · '+hits.filter(n=>n.lane>=2).length+' hits   /   '+pairs+(pairs===1?' pair':' pairs')+'   /   '+(hits.length?Math.round(hits.reduce((a,n)=>a+n.error,0)/hits.length)+' ms average error':'Try again')
   start=null;$('#go').disabled=false;$('#go').textContent='Rematch · Space'
-  $('#msg').textContent='Duo '+completeRound()+' · '+$('#msg').textContent;return
+  const id=completeRound(),place=board.top.findIndex(row=>row.id===id)
+  const points=[0,0]
+  for(const hit of hits)points[hit.lane<2?0:1]+=hit.error<=70?100:60
+  const penalties=points[0]+points[1]+pairs*50-score
+  $('#result1').textContent='P1 · '+points[0]+' hit points'
+  $('#result2').textContent='P2 · '+points[1]+' hit points'
+  $('#rank').textContent=(place<0?'Outside today’s top five':'Today’s rank #'+(place+1))+
+   ' · Pair bonus +'+pairs*50+' · Penalties −'+penalties+' · Team '+score
+  $('#finish').hidden=false
+  $('#msg').textContent='Duo '+id+' · '+$('#msg').textContent;return
  }
  if(Math.floor(t/600)!==beat){beat=Math.floor(t/600);tone(beat%4?390:580)}
  frame=requestAnimationFrame(tick)
 }
-function play(){if(start!==null||location.hash==='#scores')return;reset();start=performance.now();$('#go').disabled=true;$('#go').textContent='Playing';$('#msg').textContent='Follow the beat';tick()}
+function play(){if(start!==null||location.hash==='#scores')return;reset(true);start=performance.now();$('#go').disabled=true;$('#go').textContent='Playing';$('#msg').textContent='Follow the beat';tick()}
 function hit(i){
  if(start===null)return
  const t=performance.now()-start
@@ -153,6 +172,12 @@ onkeydown=e=>{
  if(i>=0&&!held.has(key)){held.add(key);keys[i].classList.add('down');hit(i)}
 }
 onkeyup=e=>{const key=e.key.toLowerCase();held.delete(key);keys[letters.indexOf(key)]?.classList.remove('down')}
-onblur=()=>{held.clear();keys.forEach(k=>k.classList.remove('down'))}
+onblur=()=>{
+ if(start!==null){
+  reset()
+  $('#msg').textContent='Round cancelled when the game lost focus. No score saved. Press Play to restart.'
+ }else{held.clear();keys.forEach(k=>k.classList.remove('down'))}
+}
+addEventListener('visibilitychange',()=>{if(document.hidden)onblur()})
 onresize=resize;reset();scoreboard()
 </script></html>

@@ -1,5 +1,9 @@
 # Signal Duet
 
+Each lane has a distinct shape and letter. Keep the game in focus throughout a round. Switching away cancels that round without recording a result. Return to Play for a fresh start.
+
+At the end of the round each player sees their hit points, the shared bonus, actual deductions, final team score and daily top-five position. Press Rematch for a fresh run. A held key must be released before it can score again. Pressing R discards an unfinished round. When a control has focus, Space activates that control.
+
 [Play the game](https://mohesh1502.github.io/signal-duet/) · [Scoreboard](https://mohesh1502.github.io/signal-duet/#scores) · [Booth rehearsal](BOOTH.md)
 
 Two players share one keyboard and a score. The aim is to coordinate, since matching both halves of a cue earns a bonus. A wrong or mistimed tap costs 80 points, down to a minimum score of zero.
@@ -14,4 +18,10 @@ Open index.html locally. Start with Space, then tap A and S for player one and K
 
 The 30-second game uses a monotonic clock, ignores keyboard repeats, and needs no account, external media, downloads or network at play time. Offline Chrome checks covered synchronized input, held-key suppression, round end, replay and narrow screen layout. Real booth playtesting remains open.
 
-Neon High suggested the two sets of controls, visual beat and repeat test. Codex implemented this original prototype. Before entry, use a qualifying JetBrains tool for substantive development and record the work. No JetBrains usage is claimed yet. Prepare the public licensed repo, playable link, methodology, real footage under three minutes, and personal declarations per [submission specifics](https://cloud9.devpost.com/details/submission-specifics).
+## How the booth flow was developed
+
+Short rounds need a clear handoff to the next players. The score is calculated from elapsed time, with paired cues rewarded separately. Completed rounds feed an anonymous daily board, so the next pair can start without entering a name.
+
+The [JetBrains IntelliJ IDEA OSS 2026.3.1 inspection](https://github.com/mohesh1502/signal-duet/actions/runs/50130922992) identified an unresolved scoreboard fragment in the HTML. The game now targets a real, focusable heading, offers a return link and moves focus back to the game. The browser rehearsal tests both directions. The IDE runs on a hosted runner with the inspection profile in the workflow. This was an automated HTML inspection. No Junie or JetBrains Air use is claimed.
+
+Gemini Neon High suggested the controls, visual beat and repeat test. Codex implemented the prototype, tests and inspection-driven changes. The scripted recording demonstrates software behavior. It does not represent a visitor study.

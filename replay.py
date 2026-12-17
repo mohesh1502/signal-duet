@@ -59,8 +59,10 @@ with sync_playwright() as pw:
     caption('Today’s top five stay on this device. No names or sign-in.')
     p.wait_for_timeout(3500)
     p.screenshot(path=out / 'scores.png')
-    p.go_back()
+    assert p.locator('#scores').is_visible()
+    p.get_by_role('link',name='Back to game').click()
     p.wait_for_function("!document.body.classList.contains('wall')")
+    assert p.locator('#play').is_visible()
     p.keyboard.press('r')
     assert p.locator('output').inner_text() == '0000'
     caption('Press R for a fresh round. The next duo is ready to play.')
