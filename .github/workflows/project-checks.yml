@@ -1,0 +1,32 @@
+name: Project checks
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: project-checks-main
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Run project checks
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess, re
+          src = Path('index.html').read_text(encoding='utf8')
+          scripts = re.findall(r'<script>(.*?)</script>', src, flags=re.S)
+          assert scripts and '<canvas' in src and 'id="reset"' in src
+          for script in scripts:
+              subprocess.run(['node', '--check'], input=script, text=True, check=True)
+          PY
+          google-chrome --headless --disable-gpu --no-first-run --user-data-dir="$RUNNER_TEMP/game-check" --virtual-time-budget=1000 --dump-dom "file://$GITHUB_WORKSPACE/index.html" > "$RUNNER_TEMP/render.html"
+          grep -q 'Two players. One keyboard. Thirty seconds.' "$RUNNER_TEMP/render.html"
